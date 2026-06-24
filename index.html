@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+<title>Onde comer e fazer compras na Amorosa</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,650;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap');
+
+  :root{
+    --ink:#122C3D;
+    --azulejo:#2D6E9E;
+    --seaglass:#4F8C73;
+    --sand:#D9B978;
+    --coral:#C1543C;
+    --paper:#FBF8F2;
+    --card:#FFFFFF;
+    --line:#E3DCCB;
+    --text:#1C2530;
+    --text-soft:#5B6470;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;height:100%;font-family:'Inter',sans-serif;background:var(--paper);color:var(--text);}
+  h1,h2,h3,.display{font-family:'Fraunces',serif;}
+
+  /* ---------- Header ---------- */
+  header{
+    position:relative;
+    background:var(--ink);
+    color:#fff;
+    padding:22px 22px 26px;
+    overflow:hidden;
+  }
+  header::before{
+    content:"";
+    position:absolute; inset:0;
+    background-image:
+      radial-gradient(circle at 10px 10px, rgba(255,255,255,0.07) 3px, transparent 3.5px),
+      radial-gradient(circle at 30px 30px, rgba(255,255,255,0.07) 3px, transparent 3.5px);
+    background-size:40px 40px;
+    opacity:0.6;
+  }
+  .header-inner{position:relative; z-index:1; max-width:1200px; margin:0 auto;}
+  .eyebrow{
+    font-size:12px; letter-spacing:.12em; text-transform:uppercase;
+    color:var(--sand); font-weight:600; margin-bottom:6px;
+  }
+  header h1{font-size:clamp(26px,4vw,38px); font-weight:650; margin:0 0 6px; line-height:1.05;}
+  header p{margin:0; font-size:14.5px; color:#D8E3EA; max-width:520px; line-height:1.5;}
+  .addr-pill{
+    display:inline-flex; align-items:center; gap:6px;
+    margin-top:14px; padding:6px 12px; border-radius:999px;
+    background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.18);
+    font-size:12.5px; color:#fff;
+  }
+
+  /* ---------- Layout ---------- */
+  .layout{display:flex; flex-direction:row; height:calc(100vh - 132px); max-width:1500px; margin:0 auto;}
+  @media (max-width:900px){
+    .layout{flex-direction:column; height:auto;}
+  }
+
+  /* ---------- Sidebar ---------- */
+  .sidebar{
+    width:400px; flex-shrink:0;
+    display:flex; flex-direction:column;
+    border-right:1px solid var(--line);
+    background:var(--paper);
+  }
+  @media (max-width:900px){ .sidebar{width:100%; border-right:none;} }
+
+  .filters{
+    padding:14px 16px 10px;
+    display:flex; flex-wrap:wrap; gap:8px;
+    border-bottom:1px solid var(--line);
+  }
+  .chip{
+    border:1.5px solid var(--line);
+    background:#fff;
+    padding:6px 12px;
+    border-radius:999px;
+    font-size:12.5px; font-weight:600;
+    cursor:pointer;
+    color:var(--text-soft);
+    transition:all .15s ease;
+    display:flex; align-items:center; gap:6px;
+  }
+  .chip .dot{width:8px; height:8px; border-radius:50%; flex-shrink:0;}
+  .chip.active{color:#fff; border-color:transparent;}
+  .chip[data-cat="all"].active{background:var(--ink);}
+  .chip[data-cat="peixe"].active{background:var(--azulejo);}
+  .chip[data-cat="petiscos"].active{background:var(--seaglass);}
+  .chip[data-cat="cafe"].active{background:var(--sand); color:var(--ink);}
+  .chip[data-cat="grelhados"].active{background:var(--coral);}
+  .chip[data-cat="mercado"].active{background:#7B5EA7; color:#fff;}
+
+  .list{flex:1; overflow-y:auto; padding:12px 14px 28px;}
+  @media (max-width:900px){ .list{max-height:62vh;} }
+
+  .card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    margin-bottom:12px;
+    overflow:hidden;
+    cursor:pointer;
+    transition:box-shadow .15s ease, transform .15s ease, border-color .15s ease;
+    display:flex;
+  }
+  .card:hover{box-shadow:0 6px 18px rgba(18,44,61,0.12); transform:translateY(-1px);}
+  .card.selected{border-color:var(--azulejo); box-shadow:0 0 0 2px rgba(45,110,158,0.25);}
+  .card-photo{
+    width:104px; flex-shrink:0; background-size:cover; background-position:center;
+    background-color:#e7e0cf; overflow:hidden; position:relative;
+  }
+  .card-photo img{width:100%; height:100%; object-fit:cover; display:block;}
+  .card-photo .photo-placeholder{
+    width:100%; height:100%; display:flex; align-items:center; justify-content:center;
+    flex-direction:column; gap:6px;
+  }
+  .card-photo .photo-placeholder svg{width:36px; height:36px; opacity:0.55;}
+  .card-photo .photo-placeholder span{font-size:10px; color:#888; font-weight:600; text-align:center; padding:0 6px;}
+  .card-body{padding:11px 12px; flex:1; min-width:0;}
+  .card-top{display:flex; align-items:flex-start; justify-content:space-between; gap:6px;}
+  .card-name{font-family:'Fraunces',serif; font-weight:600; font-size:15.5px; line-height:1.2; margin:0;}
+  .stamp{
+    flex-shrink:0;
+    width:26px; height:26px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    border:1.5px dashed rgba(255,255,255,0.85);
+    transform:rotate(-6deg);
+  }
+  .stamp svg{width:14px; height:14px;}
+  .meta-row{display:flex; align-items:center; gap:8px; margin-top:4px; flex-wrap:wrap;}
+  .rating{font-size:12.5px; color:var(--text-soft); white-space:nowrap;}
+  .rating b{color:var(--text);}
+  .price{font-size:12.5px; color:var(--text-soft); font-weight:600;}
+  .walk{
+    font-size:12px; font-weight:700; color:var(--ink);
+    background:#EFE9D8; padding:2px 8px; border-radius:999px;
+    white-space:nowrap;
+  }
+  .addr-line{font-size:12px; color:var(--text-soft); margin-top:5px;}
+  .hours-line{font-size:12px; margin-top:5px; font-weight:600;}
+  .hours-line.open{color:var(--seaglass);}
+  .hours-line.closed{color:var(--coral);}
+  details{margin-top:4px;}
+  details summary{font-size:11.5px; color:var(--azulejo); cursor:pointer; font-weight:600;}
+  .hours-table{margin-top:6px; font-size:11.5px; color:var(--text-soft);}
+  .hours-table div{display:flex; justify-content:space-between; padding:1px 0;}
+  .hours-table div.today{color:var(--text); font-weight:700;}
+  .card-actions{display:flex; gap:8px; margin-top:9px;}
+  .btn{
+    font-size:12px; font-weight:600; text-decoration:none;
+    padding:6px 10px; border-radius:8px; border:1px solid var(--line);
+    color:var(--ink); display:inline-flex; align-items:center; gap:5px;
+  }
+  .btn.primary{background:var(--ink); color:#fff; border-color:var(--ink);}
+
+  .sidebar-foot{
+    padding:12px 16px; border-top:1px solid var(--line);
+    font-size:11.5px; color:var(--text-soft); line-height:1.5;
+  }
+
+  /* ---------- Map ---------- */
+  .map-wrap{flex:1; position:relative;}
+  #map{width:100%; height:100%; min-height:380px; background:#dfe7e4;}
+  .leaflet-popup-content-wrapper{border-radius:12px;}
+  .popup-name{font-family:'Fraunces',serif; font-weight:600; font-size:14px; margin:0 0 2px;}
+  .popup-cat{font-size:11px; color:var(--text-soft);}
+  .recenter-btn{
+    position:absolute; top:14px; right:14px; z-index:500;
+    background:#fff; border:1px solid var(--line); border-radius:10px;
+    padding:8px 12px; font-size:12.5px; font-weight:600; color:var(--ink);
+    cursor:pointer; box-shadow:0 4px 10px rgba(0,0,0,0.12);
+    display:flex; align-items:center; gap:6px;
+  }
+
+  .empty-state{padding:30px 10px; text-align:center; color:var(--text-soft); font-size:13px;}
+
+  /* ---------- Language switcher ---------- */
+  .lang-switcher{
+    position:absolute; top:16px; right:22px; z-index:10;
+    display:flex; gap:4px;
+  }
+  .lang-btn{
+    background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.22);
+    color:#fff; font-size:11.5px; font-weight:700; padding:4px 8px;
+    border-radius:6px; cursor:pointer; letter-spacing:.04em;
+    transition:background .15s;
+  }
+  .lang-btn:hover{background:rgba(255,255,255,0.22);}
+  .lang-btn.active{background:var(--sand); color:var(--ink); border-color:var(--sand);}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="lang-switcher" id="langSwitcher">
+    <button class="lang-btn" data-lang="pt">PT</button>
+    <button class="lang-btn" data-lang="en">EN</button>
+    <button class="lang-btn" data-lang="es">ES</button>
+    <button class="lang-btn" data-lang="fr">FR</button>
+    <button class="lang-btn" data-lang="de">DE</button>
+  </div>
+  <div class="header-inner">
+    <div class="eyebrow" id="txt-eyebrow">Guia do anfitrião</div>
+    <h1 id="txt-title">Onde comer e fazer compras na Amorosa</h1>
+    <p id="txt-subtitle">Uma seleção de restaurantes, tascas, cafés e mercearias a curta distância do alojamento — para não perder tempo a decidir e aproveitar mais a praia.</p>
+    <div class="addr-pill">📍 Rua da Amorosa 1660 · Chafé · Viana do Castelo</div>
+  </div>
+</header>
+
+<div class="layout">
+  <div class="sidebar">
+    <div class="filters" id="filters">
+      <button class="chip active" data-cat="all"><span class="dot" style="background:var(--ink)"></span><span data-i18n="all">Todos</span></button>
+      <button class="chip" data-cat="peixe"><span class="dot" style="background:var(--azulejo)"></span><span data-i18n="peixe">Peixe &amp; marisco</span></button>
+      <button class="chip" data-cat="petiscos"><span class="dot" style="background:var(--seaglass)"></span><span data-i18n="petiscos">Petiscos</span></button>
+      <button class="chip" data-cat="cafe"><span class="dot" style="background:var(--sand)"></span><span data-i18n="cafe">Café</span></button>
+      <button class="chip" data-cat="grelhados"><span class="dot" style="background:var(--coral)"></span><span data-i18n="grelhados">Grelhados</span></button>
+      <button class="chip" data-cat="mercado"><span class="dot" style="background:#7B5EA7"></span><span data-i18n="mercado">Mercearias</span></button>
+    </div>
+    <div class="list" id="list"></div>
+    <div class="sidebar-foot" id="txt-foot">
+      Horários e preços são indicativos e podem mudar — vale a pena confirmar por telefone, sobretudo fora de época alta. Toque num local para o ver no mapa.
+    </div>
+  </div>
+
+  <div class="map-wrap">
+    <div id="map"></div>
+    <button class="recenter-btn" id="recenter">🏠 <span id="txt-recenter">Centrar no alojamento</span></button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const HOME = { lat: 41.6422261, lng: -8.8221432 };
+const BEACH = { lat: 41.6456285, lng: -8.8248542 };
+
+const ICONS = {
+  peixe: '<svg viewBox="0 0 24 24"><path d="M3 12c3.2-4 8.2-6 13-4 2 .8 3.5 2.2 5 4-1.5 1.8-3 3.2-5 4-4.8 2-9.8 0-13-4z" fill="white"/><circle cx="15.6" cy="10.7" r="0.9" fill="#2D6E9E"/></svg>',
+  petiscos: '<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7" fill="none" stroke="white" stroke-width="2"/><circle cx="9" cy="11" r="1.3" fill="white"/><circle cx="13" cy="10" r="1.3" fill="white"/><circle cx="14" cy="14" r="1.3" fill="white"/></svg>',
+  cafe: '<svg viewBox="0 0 24 24"><path d="M5 9h12v5a6 6 0 01-6 6 6 6 0 01-6-6V9z" fill="none" stroke="white" stroke-width="2" stroke-linejoin="round"/><path d="M17 10h2a2 2 0 010 4h-2" fill="none" stroke="white" stroke-width="2"/><path d="M8 5c0 1-1 1-1 2M12 5c0 1-1 1-1 2" stroke="white" stroke-width="1.5" stroke-linecap="round"/></svg>',
+  grelhados: '<svg viewBox="0 0 24 24"><path d="M12 3c1 3-3 4-3 7a3 3 0 006 0c0-1-1-2-1-3 1 1 2 3 2 5a5 5 0 01-10 0c0-4 3-5 4-9z" fill="white"/></svg>',
+  home: '<svg viewBox="0 0 24 24"><path d="M3 11.5L12 4l9 7.5" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M5.5 10v8.2a1 1 0 001 1h4.2v-5.7h2.6v5.7H17.5a1 1 0 001-1V10" stroke="white" stroke-width="2.2" stroke-linejoin="round" fill="none"/></svg>',
+  beach: '<svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.2" fill="white"/><path d="M4 18c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 4-1.5" stroke="white" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
+  mercado: '<svg viewBox="0 0 24 24"><path d="M6 2L4 9h16l-2-7H6z" fill="none" stroke="white" stroke-width="1.8" stroke-linejoin="round"/><path d="M4 9v11a1 1 0 001 1h14a1 1 0 001-1V9" fill="none" stroke="white" stroke-width="1.8"/><path d="M9 9v4a3 3 0 006 0V9" fill="none" stroke="white" stroke-width="1.8"/></svg>'
+};
+
+const CAT_META = {
+  peixe:     { label:'Peixe & marisco',   color:'#2D6E9E' },
+  petiscos:  { label:'Petiscos & tapas',  color:'#4F8C73' },
+  cafe:      { label:'Café & mercearia',  color:'#D9B978' },
+  grelhados: { label:'Caseira & grelhados', color:'#C1543C' },
+  mercado:   { label:'Mercearia & supermercado', color:'#7B5EA7' }
+};
+
+const PLACES = [
+  {
+    id:'mardentro', name:'Restaurante Mardentro', cat:'peixe',
+    lat:41.643056, lng:-8.8232945, rating:4.1, ratingCount:516, price:2,
+    phone:'+351258333903', address:'Av. da Praia 35',
+    maps:'https://maps.google.com/?cid=13497918351852530679',
+    photo:'https://lh3.googleusercontent.com/place-photos/AJRVUZMkQUkiSy8h5bniwMmF23yQbIrNAnwHX_e_1TzO4a9a66oBO3Q1sda_MFh0YR8K1NWLiCuYR6soXlzLTDF2vjZlnxqh3H3pTV9k8tt3Aa5u6nZk4dfpVMlnyXq8ZCZsYg5mzCt5p3t1Mf1qje8=s800-w800-h600',
+    note:'Marisco e peixe fresco, terraço com vista para a praia.',
+    notes:{pt:'Marisco e peixe fresco, terraço com vista para a praia.',en:'Fresh fish & seafood, terrace with sea view.',es:'Marisco y pescado fresco, terraza con vistas al mar.',fr:'Poisson frais et fruits de mer, terrasse vue mer.',de:'Frischer Fisch & Meeresfrüchte, Terrasse mit Meerblick.'},
+    hours:['Monday: Closed','Tuesday: 12:00 – 3:00 PM, 7:00 – 10:00 PM','Wednesday: 12:00 – 3:00 PM, 7:00 – 10:00 PM','Thursday: 12:00 – 3:00 PM, 7:00 – 10:00 PM','Friday: 12:00 – 3:00 PM, 7:00 – 10:00 PM','Saturday: 12:00 – 3:00 PM, 7:00 – 10:00 PM','Sunday: 12:00 – 3:00 PM']
+  },
+  {
+    id:'magma', name:'Magma Café', cat:'petiscos',
+    lat:41.6443917, lng:-8.8218378, rating:4.1, ratingCount:2036, price:2,
+    phone:'+351258330574', address:'Av. do Atlântico, lotes 218-220',
+    maps:'https://maps.google.com/?cid=13919896582597707127',
+    photo:'https://lh3.googleusercontent.com/place-photos/AJRVUZNmhqkX2S12idxoAPH1Z5dcIfTMhFMuo_Q5HogAX8jAFXPk5Mr6a5KhVE-Fa2fH8ty7lAFMx_QqIuDM9WE-AJMj988XRbE-F8UuNN7K51bYgxvwhweWYHup1zkdpb5pp2_cUWRG0pcaVV5aFw=s800-w800-h600',
+    note:'Ambiente informal, hambúrgueres, pizzas e petiscos, esplanada grande.',
+    notes:{pt:'Ambiente informal, hambúrgueres, pizzas e petiscos, esplanada grande.',en:'Relaxed vibe, burgers, pizzas and snacks, large terrace.',es:'Ambiente informal, hamburguesas, pizzas y tapas, gran terraza.',fr:'Ambiance détendue, burgers, pizzas et snacks, grande terrasse.',de:'Lockere Atmosphäre, Burger, Pizza und Snacks, große Terrasse.'},
+    hours:['Monday: 10:00 AM – 12:00 AM','Tuesday: 10:00 AM – 12:00 AM','Wednesday: 10:00 AM – 12:00 AM','Thursday: 10:00 AM – 12:00 AM','Friday: 10:00 AM – 1:00 AM','Saturday: 10:00 AM – 1:00 AM','Sunday: 10:00 AM – 12:00 AM']
+  },
+  {
+    id:'manusbar', name:'ManusBar', cat:'petiscos',
+    lat:41.6442744, lng:-8.8228613, rating:4.5, ratingCount:918, price:2,
+    phone:'+351964033794', address:'Av. Marginal 42',
+    maps:'https://maps.google.com/?cid=10992436995024631915',
+    photo:'https://lh3.googleusercontent.com/place-photos/AJRVUZN_yfEoIX7LtREfbMNuzT4h6cPmlDhYKSbvlVq_mbTTfty3japRXjlIi7J9vamgfmTF3etfNVo9qwQnP12gukBAkE7XbNDxgCgfWU8mlXNBBrWlxfkKtaC14CSUh8KYvGpUK171tTcGtnFxO9g3pIyjPg=s800-w800-h600',
+    note:'O mais bem avaliado da zona — camarão ao alho muito recomendado.',
+    notes:{pt:'O mais bem avaliado da zona — camarão ao alho muito recomendado.',en:'Top-rated in the area — garlic prawns highly recommended.',es:'El mejor valorado de la zona — gambas al ajillo muy recomendadas.',fr:'Le mieux noté du quartier — crevettes à l\'ail très recommandées.',de:'Bestbewertet in der Gegend — Knoblauchgarnelen sehr empfohlen.'},
+    hours:['Monday: 12:00 – 3:00 PM','Tuesday: Closed','Wednesday: 12:00 – 3:00 PM, 7:00 – 10:00 PM','Thursday: 12:00 – 3:00 PM, 7:00 – 10:00 PM','Friday: 12:00 – 3:00 PM, 7:00 – 10:00 PM','Saturday: 12:00 – 3:00 PM, 7:00 – 10:00 PM','Sunday: 12:00 – 10:00 PM']
+  },
+  {
+    id:'tascagomes', name:'Tasca Do Gomes', cat:'peixe',
+    lat:41.6433246, lng:-8.8220979, rating:4.3, ratingCount:345, price:2,
+    phone:'+351963444892', address:'R. da Amorosa 1760',
+    maps:'https://maps.google.com/?cid=11169086351433854728',
+    photo:'https://lh3.googleusercontent.com/place-photos/AJRVUZO2zX1TyGrzdTi_q0fm6hpuGplbUDuggFKGfRWDJkwZpZ4RqBG08SmMD9_JBNg67WBPuNPTxxiHK7T6VQ4AQpcP4odYm_zfcy4Ms3EbhJKg3igkoC5c3B9ONa-eT5uivxBjHYwpmq200bBpwg=s800-w800-h600',
+    note:'Restaurante tradicional, ambiente caseiro, ótimo peixe.',
+    notes:{pt:'Restaurante tradicional, ambiente caseiro, ótimo peixe.',en:'Traditional restaurant, homely atmosphere, great fish.',es:'Restaurante tradicional, ambiente casero, excelente pescado.',fr:'Restaurant traditionnel, ambiance familiale, excellent poisson.',de:'Traditionelles Restaurant, gemütliche Atmosphäre, toller Fisch.'},
+    hours:['Monday: Closed','Tuesday: 12:30 – 3:00 PM, 7:30 – 9:30 PM','Wednesday: 12:30 – 3:00 PM, 7:30 – 9:30 PM','Thursday: 12:30 – 3:00 PM, 7:30 – 9:30 PM','Friday: 12:30 – 3:00 PM, 7:30 – 9:30 PM','Saturday: 12:30 – 3:00 PM, 7:30 – 10:00 PM','Sunday: 12:30 – 3:00 PM']
+  },
+  {
+    id:'amorosatapas', name:'AMOROSA Petiscos & Tapas', cat:'petiscos',
+    lat:41.6473643, lng:-8.8218649, rating:4.2, ratingCount:15, price:null,
+    phone:'+351966292135', address:'R. do Sol',
+    maps:'https://maps.google.com/?cid=14860273850409229528',
+    photo:'https://lh3.googleusercontent.com/place-photos/AJRVUZPIw4yeEcWe9OkLuHsW7tECVXFDOXJOOJV0fecBDNmTS2vpbow4P-fRJ9uMlETYal3kwVVeMR0_7zXBQef5bLH8lwKokAgrqdolP_AWGoPh9CwGuuAeyTGPWosEbvTa4Xvm9aupndRtVquj=s800-w800-h600',
+    note:'Esplanada perto da praia; por vezes tem fado ou música ao vivo.',
+    notes:{pt:'Esplanada perto da praia; por vezes tem fado ou música ao vivo.',en:'Terrace near the beach; sometimes has fado or live music.',es:'Terraza cerca de la playa; a veces tiene fado o música en directo.',fr:'Terrasse près de la plage; parfois du fado ou de la musique live.',de:'Terrasse am Strand; manchmal Fado oder Live-Musik.'},
+    hours:['Monday: Closed','Tuesday: 9:00 AM – 10:30 PM','Wednesday: 9:00 AM – 10:30 PM','Thursday: 9:00 AM – 10:30 PM','Friday: 9:00 AM – 2:00 AM','Saturday: 9:00 AM – 2:00 AM','Sunday: 9:00 AM – 4:00 PM']
+  },
+  {
+    id:'casacruz', name:'Casa Cruz', cat:'cafe',
+    lat:41.6425629, lng:-8.8225969, rating:4.7, ratingCount:59, price:null,
+    phone:'+351258322884', address:'R. da Amorosa 1693',
+    maps:'https://maps.google.com/?cid=646497271267545562',
+    photo:'https://lh3.googleusercontent.com/place-photos/AJRVUZOE487DByYmjP5zR-b_Vu6F2yoOtqNWXdHvAqaiC4a2pkMmDqg1iR6LUpqMqDcE6Ukd0Z_o8PbGOtQojAdti0xVOE5HocANJKRx-n1ZwMWEWRHS35OwJmairXAqTSXnA7kPq5blPu1XDA41=s800-w800-h600',
+    note:'Café e mercearia simpática, mesmo ao lado de casa — ótimo para o pequeno-almoço.',
+    notes:{pt:'Café e mercearia simpática, mesmo ao lado de casa — ótimo para o pequeno-almoço.',en:'Friendly café & deli next door — great for breakfast.',es:'Café y pequeña tienda de comestibles al lado — ideal para el desayuno.',fr:'Café et épicerie sympathique juste à côté — parfait pour le petit-déjeuner.',de:'Freundliches Café & Feinkost nebenan — ideal zum Frühstück.'},
+    hours:['Monday: 8:00 AM – 1:00 PM, 2:00 – 11:30 PM','Tuesday: 8:00 AM – 1:00 PM, 2:00 – 11:30 PM','Wednesday: 8:00 AM – 1:00 PM, 2:00 – 11:30 PM','Thursday: 8:00 AM – 1:00 PM, 2:00 – 11:30 PM','Friday: 8:00 AM – 1:00 PM, 2:00 – 11:30 PM','Saturday: 8:00 AM – 1:00 PM, 2:00 – 11:30 PM','Sunday: 8:00 AM – 1:00 PM, 2:00 – 11:30 PM']
+  },
+  {
+    id:'daspiscina', name:'Restaurante Das Piscina', cat:'grelhados',
+    lat:41.6444678, lng:-8.8204595, rating:4.1, ratingCount:62, price:null,
+    phone:'+351258358280', address:'Chafé',
+    maps:'https://maps.google.com/?cid=10459568224597477781',
+    photo:'https://lh3.googleusercontent.com/place-photos/AJRVUZNzcrDbZINY6N6ulaCuf7nmL0D4x_BI4dMIRIQIl3ExaSs_ueS1E0caJbHit_Tp3hKTzGwCsXw5EZhlwQlzRNype99-qM0tINJLdOf_14WuB2qoSO6JtcbZ-buYhYTHaKPWvS1wv-ykLtL3ou8=s800-w800-h600',
+    note:'Cozinha caseira portuguesa, bom para refeições em família.',
+    notes:{pt:'Cozinha caseira portuguesa, bom para refeições em família.',en:'Portuguese home cooking, great for family meals.',es:'Cocina casera portuguesa, ideal para comidas en familia.',fr:'Cuisine familiale portugaise, idéal pour les repas en famille.',de:'Portugiesische Hausmannskost, gut für Familienessen.'},
+    hours:['Monday: Closed','Tuesday: 11:00 AM – 10:30 PM','Wednesday: 11:00 AM – 10:30 PM','Thursday: 11:00 AM – 10:30 PM','Friday: 11:00 AM – 10:30 PM','Saturday: 11:00 AM – 10:30 PM','Sunday: 11:00 AM – 10:30 PM']
+  },
+  {
+    id:'churrasqueira', name:"Churrasqueira D'Amorosa", cat:'grelhados',
+    lat:41.6481282, lng:-8.8199677, rating:3.5, ratingCount:125, price:1,
+    phone:'+351915341513', address:'R. da Alegria, lote 247',
+    maps:'https://maps.google.com/?cid=9442835778887323567',
+    photo:'https://lh3.googleusercontent.com/place-photos/AJRVUZN-QsGj3rELL83zp_seCa7QKutINVvkI-FskRCof1NDc239iK2Oo0UDjT3TZuWNNj9ayc4YLQZCSd_pR0EpYhCuC81PApI8CF5Dlhg9oEwupcTODcHjJ9J7xCiUNTVhj-SocBqtgVxlvnqsww=s800-w800-h451',
+    note:'Frango piri-piri e churrasco — a opção mais económica.',
+    notes:{pt:'Frango piri-piri e churrasco — a opção mais económica.',en:'Piri-piri chicken and BBQ — the most budget-friendly option.',es:'Pollo piri-piri y barbacoa — la opción más económica.',fr:'Poulet piri-piri et barbecue — l\'option la plus économique.',de:'Piri-Piri-Hähnchen und BBQ — die günstigste Option.'},
+    hours:['Monday: Closed','Tuesday: 10:00 AM – 2:30 PM, 5:30 – 10:00 PM','Wednesday: 10:00 AM – 2:30 PM, 5:30 – 10:00 PM','Thursday: 10:00 AM – 2:30 PM, 5:30 – 10:00 PM','Friday: 10:00 AM – 2:30 PM, 5:30 – 10:00 PM','Saturday: 10:00 AM – 2:30 PM, 5:30 – 10:00 PM','Sunday: 10:00 AM – 2:30 PM, 5:30 – 10:00 PM']
+  },
+  {
+    id:'amanhecer', name:'Meu Super - Amorosa', cat:'mercado',
+    lat:41.6479942, lng:-8.8194713, rating:3.7, ratingCount:185, price:null,
+    phone:'+351214244325', address:'R. da Alegria 249',
+    maps:'https://www.google.com/maps/place/?q=place_id:ChIJsVUyKOm1JQ0RZOueM9IbVEc',
+    photo:'Captura de ecrã 2026-06-24 210613.png',
+    note:'O supermercado mais próximo — a poucos minutos a pé. Bom para as compras do dia a dia.',
+    notes:{pt:'O supermercado mais próximo — a poucos minutos a pé. Bom para as compras do dia a dia.',en:'Nearest supermarket — just a few minutes on foot. Good for everyday shopping.',es:'El supermercado más cercano — a pocos minutos a pie. Bueno para las compras del día a día.',fr:'Le supermarché le plus proche — à quelques minutes à pied. Idéal pour les courses quotidiennes.',de:'Nächster Supermarkt — nur wenige Minuten zu Fuß. Gut für den täglichen Einkauf.'},
+    hours:['Monday: 9:00 AM – 1:00 PM, 3:00 – 8:00 PM','Tuesday: 9:00 AM – 1:00 PM, 3:00 – 8:00 PM','Wednesday: 9:00 AM – 1:00 PM, 3:00 – 8:00 PM','Thursday: 9:00 AM – 1:00 PM, 3:00 – 8:00 PM','Friday: 9:00 AM – 1:00 PM, 3:00 – 8:00 PM','Saturday: 9:00 AM – 1:00 PM, 3:00 – 8:00 PM','Sunday: 9:00 AM – 1:00 PM']
+  },
+  {
+    id:'minimercadobela', name:'Supermercado Bela', cat:'mercado',
+    lat:41.6461664, lng:-8.7921247, rating:4.4, ratingCount:156, price:null,
+    phone:'+351258373479', address:'Av. da Amorosa',
+    maps:'https://www.google.com/maps/place/?q=place_id:ChIJJydsTTO0JQ0Rtzgq122IpLI',
+    photo:'Captura de ecrã 2026-06-24 210522.png',
+    note:'Mercearia bem avaliada com produtos frescos. De carro é a melhor opção para uma compra maior.',
+    notes:{pt:'Mercearia bem avaliada com produtos frescos. De carro é a melhor opção para uma compra maior.',en:'Well-rated grocery with fresh produce. Best reached by car for a bigger shop.',es:'Tienda bien valorada con productos frescos. Mejor en coche para una compra grande.',fr:'Épicerie bien notée avec produits frais. Mieux en voiture pour un gros achat.',de:'Gut bewerteter Lebensmittelladen mit frischen Produkten. Am besten mit dem Auto für größere Einkäufe.'},
+    hours:['Monday: 9:00 AM – 1:00 PM, 2:30 – 8:00 PM','Tuesday: 9:00 AM – 1:00 PM, 2:30 – 8:00 PM','Wednesday: 9:00 AM – 1:00 PM, 2:30 – 8:00 PM','Thursday: 9:00 AM – 1:00 PM, 2:30 – 8:00 PM','Friday: 9:00 AM – 1:00 PM, 2:30 – 8:00 PM','Saturday: 9:00 AM – 1:00 PM, 2:30 – 8:00 PM','Sunday: Closed']
+  },
+  {
+    id:'peixariaamorosa', name:'Peixaria Praia d\'Amorosa', cat:'mercado',
+    lat:41.6432652, lng:-8.822369, rating:4.6, ratingCount:112, price:null,
+    phone:'+351258323516', address:'Av. da Praia 25',
+    maps:'https://www.google.com/maps/place/?q=place_id:ChIJo8pQUuy1JQ0RxWHcjigiLwU',
+    photo:'Captura de ecrã 2026-06-24 205858.png',
+    note:'Peixe fresco do dia e mini mercado — mesmo ao lado do alojamento. Uma das mais bem avaliadas da zona.',
+    notes:{pt:'Peixe fresco do dia e mini mercado — mesmo ao lado do alojamento. Uma das mais bem avaliadas da zona.',en:'Daily fresh fish & mini market — right next to the accommodation. One of the best-rated in the area.',es:'Pescado fresco del día y mini mercado — justo al lado del alojamiento. Uno de los mejor valorados.',fr:'Poisson frais du jour et mini épicerie — juste à côté du logement. L\'un des mieux notés.',de:'Täglich frischer Fisch & Mini-Markt — direkt neben der Unterkunft. Einer der bestbewerteten der Gegend.'},
+    hours:['Monday: Closed','Tuesday: 9:00 AM – 1:00 PM, 3:00 – 7:00 PM','Wednesday: 9:00 AM – 1:00 PM, 3:00 – 7:00 PM','Thursday: 9:00 AM – 1:00 PM, 3:00 – 7:00 PM','Friday: 9:00 AM – 1:00 PM, 3:00 – 7:00 PM','Saturday: 9:00 AM – 1:00 PM, 3:00 – 7:00 PM','Sunday: 9:00 AM – 12:30 PM']
+  },
+  {
+    id:'areias', name:'Restaurante Areias Claras', cat:'peixe',
+    lat:41.6432079, lng:-8.822932699999999, rating:4.2, ratingCount:581, price:2,
+    phone:'+351258351014', address:'Av. da Praia 54',
+    maps:'https://www.google.com/maps/place/?q=place_id:ChIJ_Siyre21JQ0RxU4sWsbpRzI',
+    photo:'https://dynamic-media-cdn.tripadvisor.com/media/photo-o/10/9c/09/36/20170906-132836-largejpg_rotated_90.jpg?w=800&h=600&s=1',
+    note:'Restaurante do Hotel Areias Claras, mesmo à beira-mar. Arroz de marisco e polvo à lagareiro muito elogiados.',
+    notes:{pt:'Restaurante do Hotel Areias Claras, mesmo à beira-mar. Arroz de marisco e polvo à lagareiro muito elogiados.',en:'Hotel Areias Claras restaurant, right on the seafront. Seafood rice and octopus highly praised.',es:'Restaurante del Hotel Areias Claras, junto al mar. El arroz de marisco y el pulpo muy elogiados.',fr:'Restaurant de l\'Hôtel Areias Claras, en bord de mer. Riz aux fruits de mer et poulpe très appréciés.',de:'Restaurant des Hotel Areias Claras, direkt am Meer. Meeresfrüchtereis und Oktopus sehr gelobt.'},
+    hours:['Monday: 12:00 – 3:00 PM, 7:00 – 10:00 PM','Tuesday: 12:00 – 3:00 PM, 7:00 – 10:00 PM','Wednesday: 12:00 – 3:00 PM, 7:00 – 10:00 PM','Thursday: 12:00 – 3:00 PM, 7:00 – 10:00 PM','Friday: 12:00 – 3:00 PM, 7:00 – 10:00 PM','Saturday: 12:00 – 3:00 PM, 7:00 – 10:00 PM','Sunday: 12:00 – 3:00 PM, 7:00 – 10:00 PM']
+  }
+];
+
+const DAY_NAMES = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const DAY_PT = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+
+function distMeters(lat1, lon1, lat2, lon2){
+  const R = 6371000;
+  const toRad = d => d * Math.PI / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a = Math.sin(dLat/2)**2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon/2)**2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+function walkMinutes(m){ return Math.max(1, Math.round(m / 75)); }
+
+function todayLine(hours, t){
+  t = t || I18N[LANG];
+  const todayName = DAY_NAMES[new Date().getDay()];
+  const line = hours.find(h => h.startsWith(todayName + ':'));
+  if(!line) return { text: t ? t.closed : 'Fechado', open:false };
+  const raw = line.split(':').slice(1).join(':').trim();
+  const open = raw.toLowerCase() !== 'closed';
+  return { text: open ? raw : (t ? t.closed : 'Fechado'), open };
+}
+
+function makeDivIcon(svg, color, size){
+  return L.divIcon({
+    className:'',
+    html:`<div style="width:${size}px;height:${size}px;border-radius:50%;background:${color};
+      display:flex;align-items:center;justify-content:center;border:2.5px solid #fff;
+      box-shadow:0 3px 8px rgba(0,0,0,0.3);">
+      <div style="width:${size*0.56}px;height:${size*0.56}px;">${svg}</div></div>`,
+    iconSize:[size,size],
+    iconAnchor:[size/2,size/2],
+    popupAnchor:[0,-size/2]
+  });
+}
+
+const map = L.map('map', { zoomControl:true }).setView([HOME.lat, HOME.lng], 16);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution:'&copy; OpenStreetMap',
+  maxZoom:19
+}).addTo(map);
+
+const homeIcon = makeDivIcon(ICONS.home, '#122C3D', 40);
+const homeMarker = L.marker([HOME.lat, HOME.lng], { icon: homeIcon, zIndexOffset:1000 }).addTo(map)
+  .bindPopup('<p class="popup-name">O seu alojamento</p><p class="popup-cat">Rua da Amorosa 1660</p>');
+
+const beachIcon = makeDivIcon(ICONS.beach, '#D9B978', 34);
+L.marker([BEACH.lat, BEACH.lng], { icon: beachIcon }).addTo(map)
+  .bindPopup('<p class="popup-name">Praia da Amorosa</p><p class="popup-cat">A sua praia</p>');
+
+const markers = {};
+PLACES.forEach(p => {
+  const meta = CAT_META[p.cat];
+  const icon = makeDivIcon(ICONS[p.cat], meta.color, 34);
+  const m = L.marker([p.lat, p.lng], { icon }).addTo(map);
+  m.bindPopup(`<p class="popup-name">${p.name}</p><p class="popup-cat">${meta.label}</p>`);
+  m.on('click', () => selectCard(p.id, false));
+  markers[p.id] = m;
+});
+
+const bounds = L.latLngBounds([[HOME.lat, HOME.lng], [BEACH.lat, BEACH.lng], ...PLACES.map(p => [p.lat, p.lng])]);
+map.fitBounds(bounds, { padding:[40,40] });
+
+document.getElementById('recenter').addEventListener('click', () => {
+  map.fitBounds(bounds, { padding:[40,40] });
+});
+
+function priceStr(p){ return p ? '€'.repeat(p) : '—'; }
+
+function buildPlaceholderHTML(cat){
+  const color = CAT_META[cat].color;
+  const label = (I18N[LANG] && I18N[LANG].cats[cat]) ? I18N[LANG].cats[cat] : CAT_META[cat].label;
+  return `<svg viewBox="0 0 24 24" style="fill:none;stroke:${color};stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;">${RAW_ICONS[cat]}</svg><span>${label}</span>`;
+}
+function buildPlaceholder(cat){
+  return `<div class="photo-placeholder">${buildPlaceholderHTML(cat)}</div>`;
+}
+
+const RAW_ICONS = {
+  peixe:    `<path d="M3 12c3.2-4 8.2-6 13-4 2 .8 3.5 2.2 5 4-1.5 1.8-3 3.2-5 4-4.8 2-9.8 0-13-4z"/><circle cx="15.6" cy="10.7" r="0.9" fill="currentColor" stroke="none"/>`,
+  petiscos: `<circle cx="12" cy="13" r="7"/><circle cx="9" cy="11" r="1.3" fill="currentColor" stroke="none"/><circle cx="13" cy="10" r="1.3" fill="currentColor" stroke="none"/><circle cx="14" cy="14" r="1.3" fill="currentColor" stroke="none"/>`,
+  cafe:     `<path d="M5 9h12v5a6 6 0 01-6 6 6 6 0 01-6-6V9z"/><path d="M17 10h2a2 2 0 010 4h-2"/>`,
+  grelhados:`<path d="M12 3c1 3-3 4-3 7a3 3 0 006 0c0-1-1-2-1-3 1 1 2 3 2 5a5 5 0 01-10 0c0-4 3-5 4-9z"/>`,
+  mercado:  `<path d="M6 2L4 9h16l-2-7H6z"/><path d="M4 9v11a1 1 0 001 1h14a1 1 0 001-1V9"/><path d="M9 9v4a3 3 0 006 0V9"/>`,
+  peixaria: `<path d="M3 12c3.2-4 8.2-6 13-4 2 .8 3.5 2.2 5 4-1.5 1.8-3 3.2-5 4-4.8 2-9.8 0-13-4z"/><circle cx="15.6" cy="10.7" r="0.9" fill="currentColor" stroke="none"/><path d="M7 16l-3 3M7 8L4 5"/>`
+};
+
+// ── i18n ────────────────────────────────────────────────────────────────────
+const I18N = {
+  pt: {
+    eyebrow:'Guia do anfitrião', title:'Onde comer e fazer compras na Amorosa',
+    subtitle:'Uma seleção de restaurantes, tascas, cafés e mercearias a curta distância do alojamento — para não perder tempo a decidir e aproveitar mais a praia.',
+    foot:'Horários e preços são indicativos e podem mudar — vale a pena confirmar por telefone, sobretudo fora de época alta. Toque num local para o ver no mapa.',
+    recenter:'Centrar no alojamento', all:'Todos', peixe:'Peixe & marisco',
+    petiscos:'Petiscos', cafe:'Café', grelhados:'Grelhados', mercado:'Mercearias',
+    today:'Hoje', closed:'Fechado', directions:'Direções', call:'Ligar',
+    seeHours:'Ver horário completo', noResults:'Sem resultados para este filtro.',
+    walk:'min a pé',
+    days:['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'],
+    cats:{ peixe:'Peixe & marisco', petiscos:'Petiscos & tapas', cafe:'Café & mercearia', grelhados:'Caseira & grelhados', mercado:'Mercearia & supermercado' }
+  },
+  en: {
+    eyebrow:'Host guide', title:'Where to eat & shop in Amorosa',
+    subtitle:'A curated selection of restaurants, cafés and shops within walking distance — so you spend less time deciding and more time at the beach.',
+    foot:'Opening hours and prices are approximate and may change — worth calling ahead, especially out of season. Tap a place to see it on the map.',
+    recenter:'Back to accommodation', all:'All', peixe:'Fish & seafood',
+    petiscos:'Snacks & tapas', cafe:'Café', grelhados:'Grills', mercado:'Shops',
+    today:'Today', closed:'Closed', directions:'Directions', call:'Call',
+    seeHours:'See full hours', noResults:'No results for this filter.',
+    walk:'min walk',
+    days:['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],
+    cats:{ peixe:'Fish & seafood', petiscos:'Snacks & tapas', cafe:'Café & deli', grelhados:'Home cooking & grills', mercado:'Grocery & supermarket' }
+  },
+  es: {
+    eyebrow:'Guía del anfitrión', title:'Dónde comer y comprar en Amorosa',
+    subtitle:'Una selección de restaurantes, cafés y tiendas a poca distancia del alojamiento — para no perder tiempo decidiendo y disfrutar más de la playa.',
+    foot:'Los horarios y precios son orientativos y pueden cambiar — conviene confirmar por teléfono, especialmente fuera de temporada. Toca un lugar para verlo en el mapa.',
+    recenter:'Centrar en el alojamiento', all:'Todos', peixe:'Pescado & marisco',
+    petiscos:'Tapas & aperitivos', cafe:'Café', grelhados:'Parrilla', mercado:'Tiendas',
+    today:'Hoy', closed:'Cerrado', directions:'Cómo llegar', call:'Llamar',
+    seeHours:'Ver horario completo', noResults:'Sin resultados para este filtro.',
+    walk:'min a pie',
+    days:['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'],
+    cats:{ peixe:'Pescado & marisco', petiscos:'Tapas & aperitivos', cafe:'Café & tienda', grelhados:'Cocina casera & parrilla', mercado:'Tienda & supermercado' }
+  },
+  fr: {
+    eyebrow:'Guide de l\'hôte', title:'Où manger et faire ses courses à Amorosa',
+    subtitle:'Une sélection de restaurants, cafés et épiceries à quelques minutes du logement — pour perdre moins de temps à décider et profiter davantage de la plage.',
+    foot:'Les horaires et prix sont indicatifs et peuvent changer — mieux vaut confirmer par téléphone, surtout hors saison. Touchez un lieu pour le voir sur la carte.',
+    recenter:'Recentrer sur le logement', all:'Tous', peixe:'Poisson & fruits de mer',
+    petiscos:'Snacks & tapas', cafe:'Café', grelhados:'Grillades', mercado:'Épiceries',
+    today:'Aujourd\'hui', closed:'Fermé', directions:'Itinéraire', call:'Appeler',
+    seeHours:'Voir les horaires', noResults:'Aucun résultat pour ce filtre.',
+    walk:'min à pied',
+    days:['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'],
+    cats:{ peixe:'Poisson & fruits de mer', petiscos:'Snacks & tapas', cafe:'Café & épicerie', grelhados:'Cuisine familiale & grillades', mercado:'Épicerie & supermarché' }
+  },
+  de: {
+    eyebrow:'Gastgeberführer', title:'Essen & Einkaufen in Amorosa',
+    subtitle:'Eine Auswahl an Restaurants, Cafés und Läden in kurzer Entfernung — damit Sie weniger Zeit mit Entscheiden verbringen und mehr am Strand genießen.',
+    foot:'Öffnungszeiten und Preise sind ungefähre Angaben und können sich ändern — am besten vorher anrufen, besonders außerhalb der Saison. Tippen Sie auf einen Ort, um ihn auf der Karte zu sehen.',
+    recenter:'Zur Unterkunft', all:'Alle', peixe:'Fisch & Meeresfrüchte',
+    petiscos:'Snacks & Tapas', cafe:'Café', grelhados:'Grill', mercado:'Läden',
+    today:'Heute', closed:'Geschlossen', directions:'Route', call:'Anrufen',
+    seeHours:'Alle Öffnungszeiten', noResults:'Keine Ergebnisse für diesen Filter.',
+    walk:'Min. zu Fuß',
+    days:['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'],
+    cats:{ peixe:'Fisch & Meeresfrüchte', petiscos:'Snacks & Tapas', cafe:'Café & Laden', grelhados:'Hausmannskost & Grill', mercado:'Lebensmittel & Supermarkt' }
+  }
+};
+
+function detectLang(){
+  const langs = (navigator.languages || [navigator.language || 'pt']).map(l => l.slice(0,2).toLowerCase());
+  for(const l of langs){ if(I18N[l]) return l; }
+  return 'pt';
+}
+
+let LANG = detectLang();
+
+function applyLang(lang){
+  LANG = lang;
+  const t = I18N[lang];
+  document.getElementById('txt-eyebrow').textContent = t.eyebrow;
+  document.getElementById('txt-title').textContent = t.title;
+  document.getElementById('txt-subtitle').textContent = t.subtitle;
+  document.getElementById('txt-foot').textContent = t.foot;
+  document.getElementById('txt-recenter').textContent = t.recenter;
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.dataset.i18n;
+    if(t[key]) el.textContent = t[key];
+  });
+  document.querySelectorAll('.lang-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.lang === lang);
+  });
+  document.documentElement.lang = lang;
+  renderList(currentFilter);
+}
+
+document.getElementById('langSwitcher').addEventListener('click', e => {
+  const btn = e.target.closest('.lang-btn');
+  if(btn) applyLang(btn.dataset.lang);
+});
+
+function renderList(filter){
+  const t = I18N[LANG];
+  const list = document.getElementById('list');
+  const items = PLACES.filter(p => filter === 'all' || p.cat === filter);
+  if(items.length === 0){
+    list.innerHTML = `<div class="empty-state">${t.noResults}</div>`;
+    return;
+  }
+  items.sort((a,b) => distMeters(HOME.lat,HOME.lng,a.lat,a.lng) - distMeters(HOME.lat,HOME.lng,b.lat,b.lng));
+  list.innerHTML = items.map(p => {
+    const catLabel = t.cats[p.cat] || p.cat;
+    const color = CAT_META[p.cat].color;
+    const m = distMeters(HOME.lat, HOME.lng, p.lat, p.lng);
+    const mins = walkMinutes(m);
+    const today = todayLine(p.hours, t);
+    const dayLabel = t.days[new Date().getDay()];
+    const hoursRows = p.hours.map((h, i) => {
+      const isToday = h.startsWith(DAY_NAMES[new Date().getDay()] + ':');
+      const raw = h.split(':').slice(1).join(':').trim();
+      const txt = raw.toLowerCase() === 'closed' ? t.closed : raw;
+      return `<div class="${isToday ? 'today' : ''}"><span>${t.days[i]}</span><span>${txt}</span></div>`;
+    }).join('');
+    const note = (p.notes && p.notes[LANG]) ? p.notes[LANG] : p.note;
+    return `
+    <div class="card" id="card-${p.id}" data-id="${p.id}">
+      <div class="card-photo" style="background-color:${color}22;" data-cat="${p.cat}">
+        ${p.photo
+          ? `<img src="${p.photo}" alt="${p.name}" onerror="this.parentElement.innerHTML=buildPlaceholder(this.parentElement.dataset.cat)">`
+          : `<div class="photo-placeholder">${buildPlaceholderHTML(p.cat)}</div>`
+        }
+      </div>
+      <div class="card-body">
+        <div class="card-top">
+          <p class="card-name">${p.name}</p>
+          <div class="stamp" style="background:${color}">${ICONS[p.cat]}</div>
+        </div>
+        <div class="meta-row">
+          <span class="rating">★ <b>${p.rating}</b> (${p.ratingCount})</span>
+          <span class="price">${priceStr(p.price)}</span>
+          <span class="walk">🚶 ${mins} ${t.walk}</span>
+        </div>
+        <div class="addr-line">${p.address} · ${catLabel}</div>
+        <div class="addr-line" style="font-style:italic;margin-top:3px;">${note}</div>
+        <div class="hours-line ${today.open ? 'open' : 'closed'}">${t.today} (${dayLabel}): ${today.text}</div>
+        <details>
+          <summary>${t.seeHours}</summary>
+          <div class="hours-table">${hoursRows}</div>
+        </details>
+        <div class="card-actions">
+          <a class="btn primary" href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}" target="_blank" rel="noopener">🧭 ${t.directions}</a>
+          ${p.phone ? `<a class="btn" href="tel:${p.phone}">📞 ${t.call}</a>` : ''}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  document.querySelectorAll('.card').forEach(card => {
+    card.addEventListener('click', () => selectCard(card.dataset.id, true));
+  });
+}
+
+let currentFilter = 'all';
+function selectCard(id, flyToOnMap){
+  document.querySelectorAll('.card').forEach(c => c.classList.remove('selected'));
+  const card = document.getElementById('card-' + id);
+  if(card){
+    card.classList.add('selected');
+    card.scrollIntoView({ behavior:'smooth', block:'nearest' });
+  }
+  const m = markers[id];
+  if(m){
+    map.flyTo(m.getLatLng(), 17, { duration:0.6 });
+    m.openPopup();
+  }
+}
+
+document.getElementById('filters').addEventListener('click', (e) => {
+  const btn = e.target.closest('.chip');
+  if(!btn) return;
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+  currentFilter = btn.dataset.cat;
+  renderList(currentFilter);
+
+  Object.entries(markers).forEach(([id, m]) => {
+    const p = PLACES.find(pl => pl.id === id);
+    const visible = currentFilter === 'all' || p.cat === currentFilter;
+    const el = m.getElement();
+    if(el) el.style.display = visible ? '' : 'none';
+  });
+});
+
+applyLang(LANG);
+</script>
+</body>
+</html>
